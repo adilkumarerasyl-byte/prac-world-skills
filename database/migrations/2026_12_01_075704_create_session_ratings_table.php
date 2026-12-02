@@ -13,7 +13,13 @@ return new class extends Migration
     {
         Schema::create('session_ratings', function (Blueprint $table) {
             $table->id();
-            $table->timestamps();
+            $table->integer('attendee_id');
+            $table->integer('session_id');
+            $table->unsignedTinyInteger('rating');
+            $table->timestamp('rated_at')->useCurrent();
+
+            $table->unique(['attendee_id', 'session_id']);
+            $table->index('session_id');
         });
     }
 

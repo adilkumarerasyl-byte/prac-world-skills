@@ -1,0 +1,24 @@
+meta {
+  name: B3a - Attendee Login
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "lastname": "{{lastname}}",
+    "registration_code": "{{registrationCode}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200 && res.body && res.body.token) {
+    bru.setEnvVar("token", res.body.token);
+  }
+}

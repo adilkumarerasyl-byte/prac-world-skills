@@ -1,0 +1,15 @@
+meta {
+  name: B4b - Get Registrations
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/registrations?token={{token}}
+  body: none
+  auth: none
+}
+
+params:query {
+  token: {{token}}
+}

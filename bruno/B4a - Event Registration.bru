@@ -1,0 +1,22 @@
+meta {
+  name: B4a - Event Registration
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/organizers/{{organizerSlug}}/events/{{eventSlug}}/registration?token={{token}}
+  body: json
+  auth: none
+}
+
+params:query {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "ticket_id": {{ticketId}},
+    "session_ids": []
+  }
+}

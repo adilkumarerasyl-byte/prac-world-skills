@@ -1,0 +1,11 @@
+meta {
+  name: B2 - Event Detail
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/organizers/{{organizerSlug}}/events/{{eventSlug}}
+  body: none
+  auth: none
+}
