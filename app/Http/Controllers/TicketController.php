@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreTicketRequest;
-use Illuminate\Support\Facades\DB;
+use App\Models\Event;
+use App\Models\EventTicket;
 
 class TicketController extends Controller
 {
@@ -31,7 +32,7 @@ class TicketController extends Controller
             ]);
         }
 
-        DB::table('event_tickets')->insert([
+        EventTicket::create([
             'event_id' => $event->id,
             'name' => $validated['name'],
             'cost' => $validated['cost'],
@@ -43,10 +44,9 @@ class TicketController extends Controller
             ->with('success', 'Ticket successfully created');
     }
 
-    private function findOrganizerEvent($eventId)
+    private function findOrganizerEvent($eventId): Event
     {
-        $event = DB::table('events')
-            ->where('id', $eventId)
+        $event = Event::where('id', $eventId)
             ->where('organizer_id', session('organizer_id'))
             ->first();
 

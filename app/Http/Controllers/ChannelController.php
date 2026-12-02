@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreChannelRequest;
-use Illuminate\Support\Facades\DB;
+use App\Models\Channel;
+use App\Models\Event;
 
 class ChannelController extends Controller
 {
@@ -18,7 +19,7 @@ class ChannelController extends Controller
         $event = $this->findOrganizerEvent($eventId);
         $validated = $request->validated();
 
-        DB::table('channels')->insert([
+        Channel::create([
             'event_id' => $event->id,
             'name' => $validated['name'],
         ]);
@@ -28,10 +29,9 @@ class ChannelController extends Controller
             ->with('success', 'Channel successfully created');
     }
 
-    private function findOrganizerEvent($eventId)
+    private function findOrganizerEvent($eventId): Event
     {
-        $event = DB::table('events')
-            ->where('id', $eventId)
+        $event = Event::where('id', $eventId)
             ->where('organizer_id', session('organizer_id'))
             ->first();
 

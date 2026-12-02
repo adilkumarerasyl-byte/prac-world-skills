@@ -2,30 +2,25 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\DB;
+use App\Models\Event;
+use App\Models\Session;
 
 class ReportController extends Controller
 {
     public function capacity($eventId)
     {
-        $event = DB::table('events')
-            ->where('id', $eventId)
+        $event = Event::where('id', $eventId)
             ->where('organizer_id', session('organizer_id'))
             ->first();
 
         abort_if(!$event, 404);
 
-        $eventRegistrationsCount = DB::table('registrations')
-            ->join('event_tickets', 'registrations.ticket_id', '=', 'event_tickets.id')
-            ->where('event_tickets.event_id', $event->id)
-            ->count();
+        $eventRegistrationsCount = $event->registrations()->count();
 
-        $sessions = DB::table('sessions')
-            ->join('rooms', 'sessions.room_id', '=', 'rooms.id')
-            ->join('channels', 'rooms.channel_id', '=', 'channels.id')
-            ->where('channels.event_id', $event->id)
-            ->select('sessions.id', 'sessions.title', 'sessions.type', 'rooms.capacity')
-            ->orderBy('sessions.start', 'asc')
+        $sessions = Session::whereHas('room.channel', fn ($q) => $q->where('event_id', $event->id))
+            ->with('room')
+            ->withCount('sessionRegistrations')
+            ->orderBy('start', 'asc')
             ->get();
 
         $labels = [];
@@ -35,13 +30,13 @@ class ReportController extends Controller
 
         foreach ($sessions as $session) {
             $count = $session->type === 'workshop'
-                ? DB::table('session_registrations')->where('session_id', $session->id)->count()
+                ? $session->session_registrations_count
                 : $eventRegistrationsCount;
 
             $labels[] = $session->title;
             $attendees[] = $count;
-            $capacities[] = (int) $session->capacity;
-            $colors[] = $count > $session->capacity
+            $capacities[] = (int) $session->room->capacity;
+            $colors[] = $count > $session->room->capacity
                 ? 'rgba(235, 115, 115, 0.85)'
                 : 'rgba(181, 217, 148, 0.85)';
         }

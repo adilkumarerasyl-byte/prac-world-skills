@@ -3,14 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreRoomRequest;
-use Illuminate\Support\Facades\DB;
+use App\Models\Event;
+use App\Models\Room;
 
 class RoomController extends Controller
 {
     public function create($eventId)
     {
         $event = $this->findOrganizerEvent($eventId);
-        $channels = DB::table('channels')->where('event_id', $event->id)->get();
+        $channels = $event->channels;
 
         return view('rooms.create', compact('event', 'channels'));
     }
@@ -20,7 +21,7 @@ class RoomController extends Controller
         $event = $this->findOrganizerEvent($eventId);
         $validated = $request->validated();
 
-        DB::table('rooms')->insert([
+        Room::create([
             'channel_id' => $validated['channel_id'],
             'name' => $validated['name'],
             'capacity' => $validated['capacity'],
@@ -31,10 +32,9 @@ class RoomController extends Controller
             ->with('success', 'Room successfully created');
     }
 
-    private function findOrganizerEvent($eventId)
+    private function findOrganizerEvent($eventId): Event
     {
-        $event = DB::table('events')
-            ->where('id', $eventId)
+        $event = Event::where('id', $eventId)
             ->where('organizer_id', session('organizer_id'))
             ->first();
 

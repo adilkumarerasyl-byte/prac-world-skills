@@ -2,8 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Room;
+use App\Models\Session;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -17,10 +18,8 @@ class SessionRequest extends FormRequest
     public function rules(): array
     {
         $eventId = (int) $this->route('event');
-        $roomIds = DB::table('rooms')
-            ->join('channels', 'rooms.channel_id', '=', 'channels.id')
-            ->where('channels.event_id', $eventId)
-            ->pluck('rooms.id')
+        $roomIds = Room::whereHas('channel', fn ($q) => $q->where('event_id', $eventId))
+            ->pluck('id')
             ->all();
 
         return [
@@ -44,8 +43,7 @@ class SessionRequest extends FormRequest
                 }
 
                 $ignoreId = $this->route('session');
-                $hasOverlap = DB::table('sessions')
-                    ->where('room_id', (int) $this->input('room_id'))
+                $hasOverlap = Session::where('room_id', (int) $this->input('room_id'))
                     ->when($ignoreId, fn ($q) => $q->where('id', '!=', (int) $ignoreId))
                     ->where('start', '<', $this->input('end') . ':00')
                     ->where('end', '>', $this->input('start') . ':00')

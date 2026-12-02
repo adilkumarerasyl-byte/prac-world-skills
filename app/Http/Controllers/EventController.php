@@ -3,27 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\EventRequest;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
+use App\Models\Event;
+use App\Support\TicketValidity;
 
 class EventController extends Controller
 {
     public function index()
     {
-        $organizerId = session('organizer_id');
-
-        $events = DB::table('events')
-            ->where('organizer_id', $organizerId)
+        $events = Event::where('organizer_id', session('organizer_id'))
+            ->withCount('registrations')
             ->orderBy('date', 'asc')
-            ->get()
-            ->map(function ($event) {
-                $event->registrations_count = DB::table('registrations')
-                    ->join('event_tickets', 'registrations.ticket_id', '=', 'event_tickets.id')
-                    ->where('event_tickets.event_id', $event->id)
-                    ->count();
-
-                return $event;
-            });
+            ->get();
 
         return view('events.index', compact('events'));
     }
@@ -35,18 +25,17 @@ class EventController extends Controller
 
     public function store(EventRequest $request)
     {
-        $organizerId = session('organizer_id');
         $validated = $request->validated();
 
-        $eventId = DB::table('events')->insertGetId([
-            'organizer_id' => $organizerId,
+        $event = Event::create([
+            'organizer_id' => session('organizer_id'),
             'name' => $validated['name'],
             'slug' => $validated['slug'],
             'date' => $validated['date'],
         ]);
 
         return redirect()
-            ->route('events.show', $eventId)
+            ->route('events.show', $event->id)
             ->with('success', 'Event successfully created');
     }
 
@@ -54,49 +43,32 @@ class EventController extends Controller
     {
         $event = $this->findOrganizerEvent($eventId);
 
-        $tickets = DB::table('event_tickets')
-            ->where('event_id', $event->id)
-            ->get()
-            ->map(function ($ticket) {
-                $ticket->validity_text = $this->formatValidity($ticket->special_validity);
-                return $ticket;
-            });
+        $tickets = $event->tickets->map(function ($ticket) {
+            $ticket->validity_text = TicketValidity::description($ticket->special_validity);
+            return $ticket;
+        });
 
-        $channels = DB::table('channels')
-            ->where('event_id', $event->id)
+        $channels = $event->channels()
+            ->with(['rooms.sessions' => fn ($q) => $q->orderBy('start', 'asc')])
             ->get();
 
-        $channelIds = $channels->pluck('id')->all();
+        $rooms = $channels->flatMap(function ($channel) {
+            return $channel->rooms->each(fn ($room) => $room->channel_name = $channel->name);
+        })->values();
 
-        $rooms = empty($channelIds)
-            ? collect()
-            : DB::table('rooms')
-                ->join('channels', 'rooms.channel_id', '=', 'channels.id')
-                ->whereIn('rooms.channel_id', $channelIds)
-                ->select('rooms.*', 'channels.name as channel_name')
-                ->get();
+        $sessions = $channels->flatMap(function ($channel) {
+            return $channel->rooms->flatMap(function ($room) use ($channel) {
+                return $room->sessions->each(function ($session) use ($channel, $room) {
+                    $session->room_name = $room->name;
+                    $session->channel_name = $channel->name;
+                    $session->channel_id = $channel->id;
+                });
+            });
+        })->sortBy('start')->values();
 
-        $roomIds = $rooms->pluck('id')->all();
-
-        $sessions = empty($roomIds)
-            ? collect()
-            : DB::table('sessions')
-                ->join('rooms', 'sessions.room_id', '=', 'rooms.id')
-                ->join('channels', 'rooms.channel_id', '=', 'channels.id')
-                ->whereIn('sessions.room_id', $roomIds)
-                ->select(
-                    'sessions.*',
-                    'rooms.name as room_name',
-                    'channels.name as channel_name',
-                    'channels.id as channel_id'
-                )
-                ->orderBy('sessions.start', 'asc')
-                ->get();
-
-        $channels = $channels->map(function ($channel) use ($rooms, $sessions) {
-            $channel->rooms_count = $rooms->where('channel_id', $channel->id)->count();
-            $channel->sessions_count = $sessions->where('channel_id', $channel->id)->count();
-            return $channel;
+        $channels->each(function ($channel) {
+            $channel->rooms_count = $channel->rooms->count();
+            $channel->sessions_count = $channel->rooms->sum(fn ($room) => $room->sessions->count());
         });
 
         return view('events.show', compact('event', 'tickets', 'sessions', 'channels', 'rooms'));
@@ -114,52 +86,25 @@ class EventController extends Controller
         $event = $this->findOrganizerEvent($eventId);
         $validated = $request->validated();
 
-        DB::table('events')
-            ->where('id', $event->id)
-            ->update([
-                'name' => $validated['name'],
-                'slug' => $validated['slug'],
-                'date' => $validated['date'],
-            ]);
+        $event->update([
+            'name' => $validated['name'],
+            'slug' => $validated['slug'],
+            'date' => $validated['date'],
+        ]);
 
         return redirect()
             ->route('events.show', $event->id)
             ->with('success', 'Event successfully updated');
     }
 
-    private function findOrganizerEvent($eventId)
+    private function findOrganizerEvent($eventId): Event
     {
-        $event = DB::table('events')
-            ->where('id', $eventId)
+        $event = Event::where('id', $eventId)
             ->where('organizer_id', session('organizer_id'))
             ->first();
 
-        if (!$event) {
-            abort(404);
-        }
+        abort_if(!$event, 404);
 
         return $event;
-    }
-
-    private function formatValidity(?string $specialValidity): ?string
-    {
-        if (!$specialValidity) {
-            return null;
-        }
-
-        $data = json_decode($specialValidity, true);
-        if (!is_array($data) || empty($data['type'])) {
-            return null;
-        }
-
-        if ($data['type'] === 'date' && !empty($data['date'])) {
-            return 'Available until ' . Carbon::parse($data['date'])->format('F j, Y');
-        }
-
-        if ($data['type'] === 'amount' && isset($data['amount'])) {
-            return $data['amount'] . ' tickets available';
-        }
-
-        return null;
     }
 }

@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Channel;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class StoreRoomRequest extends FormRequest
@@ -16,8 +16,7 @@ class StoreRoomRequest extends FormRequest
     public function rules(): array
     {
         $eventId = (int) $this->route('event');
-        $channelIds = DB::table('channels')
-            ->where('event_id', $eventId)
+        $channelIds = Channel::where('event_id', $eventId)
             ->pluck('id')
             ->all();
 

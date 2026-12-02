@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
+use App\Models\Organizer;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
@@ -22,10 +22,7 @@ class AuthController extends Controller
     {
         $validated = $request->validated();
 
-        $organizer = DB::table('organizers')
-            ->where('email', $validated['email'])
-            ->first();
-
+        $organizer = Organizer::where('email', $validated['email'])->first();
         $hash = $organizer->password_hash ?? $organizer->password ?? null;
 
         if (!$organizer || !$hash || !Hash::check($request->password, $hash)) {

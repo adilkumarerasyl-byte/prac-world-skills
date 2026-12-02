@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\AttendeeLoginRequest;
+use App\Models\Attendee;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class AuthApiController extends Controller
 {
@@ -17,8 +17,7 @@ class AuthApiController extends Controller
     {
         $validated = $request->validated();
 
-        $attendee = DB::table('attendees')
-            ->where('lastname', $validated['lastname'])
+        $attendee = Attendee::where('lastname', $validated['lastname'])
             ->where('registration_code', $validated['registration_code'])
             ->first();
 
@@ -27,10 +26,7 @@ class AuthApiController extends Controller
         }
 
         $token = md5($attendee->username);
-
-        DB::table('attendees')
-            ->where('id', $attendee->id)
-            ->update(['login_token' => $token]);
+        $attendee->update(['login_token' => $token]);
 
         return response()->json([
             'firstname' => $attendee->firstname,
@@ -52,17 +48,13 @@ class AuthApiController extends Controller
             return response()->json(['message' => 'Invalid token'], 401);
         }
 
-        $attendee = DB::table('attendees')
-            ->where('login_token', $token)
-            ->first();
+        $attendee = Attendee::where('login_token', $token)->first();
 
         if (!$attendee) {
             return response()->json(['message' => 'Invalid token'], 401);
         }
 
-        DB::table('attendees')
-            ->where('id', $attendee->id)
-            ->update(['login_token' => null]);
+        $attendee->update(['login_token' => null]);
 
         return response()->json(['message' => 'Logout success']);
     }

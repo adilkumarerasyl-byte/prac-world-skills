@@ -3,14 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SessionRequest;
-use Illuminate\Support\Facades\DB;
+use App\Models\Event;
+use App\Models\Session;
 
 class SessionController extends Controller
 {
     public function create($eventId)
     {
         $event = $this->findOrganizerEvent($eventId);
-        $rooms = $this->getEventRooms($event->id);
+        $rooms = $this->getEventRooms($event);
 
         return view('sessions.create', compact('event', 'rooms'));
     }
@@ -20,7 +21,7 @@ class SessionController extends Controller
         $event = $this->findOrganizerEvent($eventId);
         $validated = $request->validated();
 
-        DB::table('sessions')->insert([
+        Session::create([
             'room_id' => $validated['room_id'],
             'title' => $validated['title'],
             'description' => $validated['description'],
@@ -39,10 +40,9 @@ class SessionController extends Controller
     public function edit($eventId, $sessionId)
     {
         $event = $this->findOrganizerEvent($eventId);
-        $rooms = $this->getEventRooms($event->id);
+        $rooms = $this->getEventRooms($event);
 
-        $session = DB::table('sessions')
-            ->where('id', $sessionId)
+        $session = Session::where('id', $sessionId)
             ->whereIn('room_id', $rooms->pluck('id')->all())
             ->first();
 
@@ -54,10 +54,9 @@ class SessionController extends Controller
     public function update(SessionRequest $request, $eventId, $sessionId)
     {
         $event = $this->findOrganizerEvent($eventId);
-        $rooms = $this->getEventRooms($event->id);
+        $rooms = $this->getEventRooms($event);
 
-        $session = DB::table('sessions')
-            ->where('id', $sessionId)
+        $session = Session::where('id', $sessionId)
             ->whereIn('room_id', $rooms->pluck('id')->all())
             ->first();
 
@@ -65,37 +64,33 @@ class SessionController extends Controller
 
         $validated = $request->validated();
 
-        DB::table('sessions')
-            ->where('id', $session->id)
-            ->update([
-                'room_id' => $validated['room_id'],
-                'title' => $validated['title'],
-                'description' => $validated['description'],
-                'speaker' => $validated['speaker'],
-                'start' => $validated['start'] . ':00',
-                'end' => $validated['end'] . ':00',
-                'type' => $validated['type'],
-                'cost' => $validated['cost'] !== null && $validated['cost'] !== '' ? $validated['cost'] : null,
-            ]);
+        $session->update([
+            'room_id' => $validated['room_id'],
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'speaker' => $validated['speaker'],
+            'start' => $validated['start'] . ':00',
+            'end' => $validated['end'] . ':00',
+            'type' => $validated['type'],
+            'cost' => $validated['cost'] !== null && $validated['cost'] !== '' ? $validated['cost'] : null,
+        ]);
 
         return redirect()
             ->route('events.show', $event->id)
             ->with('success', 'Session successfully updated');
     }
 
-    private function getEventRooms(int $eventId)
+    private function getEventRooms(Event $event)
     {
-        return DB::table('rooms')
-            ->join('channels', 'rooms.channel_id', '=', 'channels.id')
-            ->where('channels.event_id', $eventId)
-            ->select('rooms.*', 'channels.name as channel_name')
-            ->get();
+        return $event->rooms()
+            ->with('channel')
+            ->get()
+            ->each(fn ($room) => $room->channel_name = $room->channel->name);
     }
 
-    private function findOrganizerEvent($eventId)
+    private function findOrganizerEvent($eventId): Event
     {
-        $event = DB::table('events')
-            ->where('id', $eventId)
+        $event = Event::where('id', $eventId)
             ->where('organizer_id', session('organizer_id'))
             ->first();
 
