@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\EventRequest;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class EventController extends Controller
@@ -33,20 +33,16 @@ class EventController extends Controller
         return view('events.create');
     }
 
-    public function store(Request $request)
+    public function store(EventRequest $request)
     {
         $organizerId = session('organizer_id');
-
-        $errors = $this->validateEvent($request, $organizerId);
-        if (!empty($errors)) {
-            return back()->withInput()->withErrors($errors);
-        }
+        $validated = $request->validated();
 
         $eventId = DB::table('events')->insertGetId([
             'organizer_id' => $organizerId,
-            'name' => $request->input('name'),
-            'slug' => $request->input('slug'),
-            'date' => $request->input('date'),
+            'name' => $validated['name'],
+            'slug' => $validated['slug'],
+            'date' => $validated['date'],
         ]);
 
         return redirect()
@@ -113,22 +109,17 @@ class EventController extends Controller
         return view('events.edit', compact('event'));
     }
 
-    public function update(Request $request, $eventId)
+    public function update(EventRequest $request, $eventId)
     {
         $event = $this->findOrganizerEvent($eventId);
-        $organizerId = session('organizer_id');
-
-        $errors = $this->validateEvent($request, $organizerId, $event->id);
-        if (!empty($errors)) {
-            return back()->withInput()->withErrors($errors);
-        }
+        $validated = $request->validated();
 
         DB::table('events')
             ->where('id', $event->id)
             ->update([
-                'name' => $request->input('name'),
-                'slug' => $request->input('slug'),
-                'date' => $request->input('date'),
+                'name' => $validated['name'],
+                'slug' => $validated['slug'],
+                'date' => $validated['date'],
             ]);
 
         return redirect()
@@ -148,39 +139,6 @@ class EventController extends Controller
         }
 
         return $event;
-    }
-
-    private function validateEvent(Request $request, int $organizerId, ?int $ignoreEventId = null): array
-    {
-        $errors = [];
-
-        $name = trim((string) $request->input('name'));
-        $slug = (string) $request->input('slug');
-        $date = trim((string) $request->input('date'));
-
-        if ($name === '') {
-            $errors['name'] = 'Name is required.';
-        }
-
-        if ($slug === '' || !preg_match('/^[a-z0-9-]+$/', $slug)) {
-            $errors['slug'] = "Slug must not be empty and only contain a-z, 0-9 and '-'";
-        } else {
-            $exists = DB::table('events')
-                ->where('organizer_id', $organizerId)
-                ->where('slug', $slug)
-                ->when($ignoreEventId, fn ($q) => $q->where('id', '!=', $ignoreEventId))
-                ->exists();
-
-            if ($exists) {
-                $errors['slug'] = 'Slug is already used';
-            }
-        }
-
-        if ($date === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            $errors['date'] = 'Date is required (yyyy-mm-dd).';
-        }
-
-        return $errors;
     }
 
     private function formatValidity(?string $specialValidity): ?string

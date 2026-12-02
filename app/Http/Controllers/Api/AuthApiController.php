@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\AttendeeLoginRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,18 +13,13 @@ class AuthApiController extends Controller
     /**
      * B3a: Attendee login using lastname and registration_code.
      */
-    public function login(Request $request): JsonResponse
+    public function login(AttendeeLoginRequest $request): JsonResponse
     {
-        $lastname = (string) $request->input('lastname', '');
-        $registrationCode = (string) $request->input('registration_code', '');
-
-        if ($lastname === '' || $registrationCode === '') {
-            return response()->json(['message' => 'Invalid login'], 401);
-        }
+        $validated = $request->validated();
 
         $attendee = DB::table('attendees')
-            ->where('lastname', $lastname)
-            ->where('registration_code', $registrationCode)
+            ->where('lastname', $validated['lastname'])
+            ->where('registration_code', $validated['registration_code'])
             ->first();
 
         if (!$attendee) {

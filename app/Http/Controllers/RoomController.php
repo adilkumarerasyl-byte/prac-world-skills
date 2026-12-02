@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Http\Requests\StoreRoomRequest;
 use Illuminate\Support\Facades\DB;
 
 class RoomController extends Controller
@@ -15,16 +15,10 @@ class RoomController extends Controller
         return view('rooms.create', compact('event', 'channels'));
     }
 
-    public function store(Request $request, $eventId)
+    public function store(StoreRoomRequest $request, $eventId)
     {
         $event = $this->findOrganizerEvent($eventId);
-        $channelIds = DB::table('channels')->where('event_id', $event->id)->pluck('id')->all();
-
-        $validated = $request->validate([
-            'name' => 'required|string',
-            'channel_id' => 'required|integer|in:' . implode(',', $channelIds ?: [0]),
-            'capacity' => 'required|integer|min:1',
-        ]);
+        $validated = $request->validated();
 
         DB::table('rooms')->insert([
             'channel_id' => $validated['channel_id'],

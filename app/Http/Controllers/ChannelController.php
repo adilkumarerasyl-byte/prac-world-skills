@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Http\Requests\StoreChannelRequest;
 use Illuminate\Support\Facades\DB;
 
 class ChannelController extends Controller
@@ -13,13 +13,10 @@ class ChannelController extends Controller
         return view('channels.create', compact('event'));
     }
 
-    public function store(Request $request, $eventId)
+    public function store(StoreChannelRequest $request, $eventId)
     {
         $event = $this->findOrganizerEvent($eventId);
-
-        $validated = $request->validate([
-            'name' => 'required|string',
-        ]);
+        $validated = $request->validated();
 
         DB::table('channels')->insert([
             'event_id' => $event->id,
