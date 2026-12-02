@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\StoreRegistrationRequest;
 use App\Support\TicketValidity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,9 @@ class RegistrationApiController extends Controller
     /**
      * B4a: Register the authenticated attendee for an event.
      */
-    public function store(Request $request, string $organizerSlug, string $eventSlug): JsonResponse
+    public function store(StoreRegistrationRequest $request, string $organizerSlug, string $eventSlug): JsonResponse
     {
+        $validated = $request->validated();
         $attendee = $this->resolveAttendee($request);
         if (!$attendee) {
             return response()->json(['message' => 'User not logged in'], 401);
@@ -44,7 +46,7 @@ class RegistrationApiController extends Controller
             return response()->json(['message' => 'User already registered'], 401);
         }
 
-        $ticketId = $request->input('ticket_id');
+        $ticketId = $validated['ticket_id'] ?? null;
         $ticket = $ticketId
             ? DB::table('event_tickets')
                 ->where('id', $ticketId)
@@ -66,7 +68,7 @@ class RegistrationApiController extends Controller
             'registration_time' => now(),
         ]);
 
-        $sessionIds = $request->input('session_ids');
+        $sessionIds = $validated['session_ids'] ?? null;
         if (is_array($sessionIds) && !empty($sessionIds)) {
             $validSessionIds = DB::table('sessions')
                 ->join('rooms', 'sessions.room_id', '=', 'rooms.id')
